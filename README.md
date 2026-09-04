@@ -1,4 +1,4 @@
-# neenja-ai-grammar-checker-backend
+# ai-grammar-checker-backend
 
 Free AI grammar checker backend. The product promise is simple: **"Fix my
 grammar without rewriting me."** Conservative, minimal corrections that
