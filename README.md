@@ -4,12 +4,6 @@ Free AI grammar checker backend. The product promise is simple: **"Fix my
 grammar without rewriting me."** Conservative, minimal corrections that
 preserve the author's voice — never a silent rewrite.
 
-> **Repository boundary.** This project is completely separate from
-> `HADO564/neenja-ai-tools`, which was used as reference material only.
-> Nothing from that repository is included here, and no file, branch, pull
-> request, workflow, setting, or commit of `neenja-ai-tools` was modified to
-> build this service.
-
 ## What it does
 
 - `POST /v1/grammar/check` — returns every correction for the submitted text
