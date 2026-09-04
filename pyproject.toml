@@ -1,0 +1,81 @@
+[project]
+name = "grammar-checker"
+version = "1.0.0"
+description = "Free AI grammar checker backend - fix my grammar without rewriting me."
+readme = "README.md"
+requires-python = ">=3.13"
+license = { text = "Proprietary" }
+authors = [{ name = "adam6446654" }]
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.34.0",
+    "pydantic>=2.10.0",
+    "pydantic-settings>=2.7.0",
+    "openai>=1.60.0",
+    "google-genai>=1.1.0",
+    "sqlalchemy>=2.0.36",
+    "alembic>=1.14.0",
+    "psycopg[binary]>=3.2.3",
+    "redis>=5.2.0",
+    "prometheus-client>=0.21.0",
+    "pyyaml>=6.0.2",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.25.0",
+    "pytest-cov>=6.0.0",
+    "ruff>=0.9.0",
+    "mypy>=1.14.0",
+    "httpx>=0.28.0",
+    "types-PyYAML>=6.0.12",
+    "aiosqlite>=0.20.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/grammar_checker"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+src = ["src", "tests", "evals", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "C4", "SIM", "RUF"]
+# Typographic quotes appear literally in regexes that match user text
+# (segmentation terminators, diff tokenizer, Meaning Guard negations).
+allowed-confusables = ["’", "‘", "“", "”", "…"]
+per-file-ignores = { "tests/**" = ["B011"] }
+
+[tool.ruff.lint.isort]
+known-first-party = ["grammar_checker"]
+
+[tool.mypy]
+strict = true
+python_version = "3.13"
+warn_unreachable = true
+show_error_codes = true
+plugins = ["pydantic.mypy"]
+exclude = ["^alembic/"]
+
+[[tool.mypy.overrides]]
+module = ["google.genai.*", "google.genai.types.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --import-mode=importlib"
+pythonpath = ["src", "."]
+asyncio_mode = "auto"
+markers = [
+    "live: opt-in tests that call real provider APIs (deselect with '-m not live')",
+]
+
+[tool.coverage.run]
+source = ["src/grammar_checker"]
+omit = ["*/tests/*"]

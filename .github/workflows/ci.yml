@@ -1,0 +1,103 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# No secrets are used or needed: the deterministic provider makes the whole
+# pipeline credential-free. Forks receive no repository secrets by design.
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Lint, types, tests, evals
+    runs-on: ubuntu-latest
+    env:
+      ENV: local
+      PROVIDER_MODE: test
+      CORRECTION_ID_SECRET: ci-only-correction-secret
+      INTERNAL_API_KEY: ci-only-internal-key
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install locked dependencies
+        run: uv sync --frozen
+
+      - name: Ruff format check
+        run: uv run ruff format --check .
+
+      - name: Ruff lint
+        run: uv run ruff check .
+
+      - name: mypy (strict)
+        run: uv run mypy src tests evals
+
+      - name: Tests (deterministic provider, no credentials)
+        run: uv run pytest
+
+      - name: Behavioral evals (cred-free gate)
+        run: uv run python -m evals.runner
+
+  docker:
+    name: Docker build + smoke
+    runs-on: ubuntu-latest
+    needs: quality
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: grammar
+          POSTGRES_PASSWORD: grammar
+          POSTGRES_DB: grammar
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U grammar"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t grammar-checker-backend:ci .
+
+      - name: Smoke test (migrations + health + one check)
+        run: |
+          docker run -d --name smoke --network host \
+            -e PROVIDER_MODE=test \
+            -e CORRECTION_ID_SECRET=ci-only-correction-secret \
+            -e INTERNAL_API_KEY=ci-only-internal-key \
+            -e DATABASE_URL=postgresql+psycopg://grammar:grammar@127.0.0.1:5432/grammar \
+            -e REDIS_URL=redis://127.0.0.1:6379/0 \
+            grammar-checker-backend:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/health/ready | grep -q '"status":"ready"'; then
+              curl -fsS http://127.0.0.1:8080/health/ready; echo
+              curl -fsS -X POST http://127.0.0.1:8080/v1/grammar/check \
+                -H 'content-type: application/json' \
+                -d '{"text":"teh cat sat.","mode":"grammar_only"}'
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "container never became ready"
+          docker logs smoke
+          exit 1

@@ -1,0 +1,60 @@
+# Full local stack: API + Postgres + Redis.
+#
+#   docker compose up --build
+#
+# The API container runs Alembic migrations before starting uvicorn, so a
+# fresh database is usable immediately. PROVIDER_MODE=test keeps this stack
+# credential-free; set a real provider key and PROVIDER_MODE=live to exercise
+# the real LLM path (never commit a .env with real keys).
+
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8080"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      GRAMMAR_ENV: local
+      PROVIDER_MODE: ${PROVIDER_MODE:-test}
+      REDIS_URL: redis://redis:6379/0
+      DATABASE_URL: postgresql+psycopg://grammar:grammar@postgres:5432/grammar
+      RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-120}
+      RATE_LIMIT_PER_DAY: ${RATE_LIMIT_PER_DAY:-5000}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health/live')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: grammar
+      POSTGRES_PASSWORD: grammar
+      POSTGRES_DB: grammar
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U grammar -d grammar"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:

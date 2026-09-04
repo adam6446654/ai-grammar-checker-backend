@@ -1,0 +1,1 @@
+"""Observability primitives (metrics registry)."""
