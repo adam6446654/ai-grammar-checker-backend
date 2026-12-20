@@ -4,7 +4,6 @@ version = "1.0.0"
 description = "Free AI grammar checker backend - fix my grammar without rewriting me."
 readme = "README.md"
 requires-python = ">=3.13"
-license = { text = "Proprietary" }
 authors = [{ name = "adam6446654" }]
 dependencies = [
     "fastapi>=0.115.0",
