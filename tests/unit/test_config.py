@@ -61,6 +61,14 @@ def test_production_rejects_dev_secret() -> None:
         )
 
 
+@pytest.fixture(autouse=True)
+def _isolate_from_ci_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Settings reads real environment variables for fields a test does not
+    # pass explicitly, so CI values would leak into these tests.
+    for name in ("ENV", "PROVIDER_MODE", "CORRECTION_ID_SECRET", "DATABASE_URL", "REDIS_URL"):
+        monkeypatch.delenv(name, raising=False)
+
+
 def test_production_requires_a_provider_key() -> None:
     with pytest.raises(ValidationError):
         _make(
